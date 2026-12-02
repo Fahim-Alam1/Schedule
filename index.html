@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0F2D6B">
+  <meta name="color-scheme" content="only light">
   <title>Work Schedule</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -17,7 +18,7 @@
       </div>
       <label class="search">
         <span class="visually-hidden">Search by name</span>
-        <input id="search" type="search" placeholder="Search name" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <input id="search" data-glass-top type="search" placeholder="Search name" autocomplete="off" autocapitalize="words" spellcheck="false">
       </label>
       <nav id="days" class="days" aria-label="Choose a day"></nav>
     </div>
@@ -38,6 +39,7 @@
     <p class="foot-note">Previewing a file only changes what <em>this device</em> shows. To update the schedule for everyone, replace <code>schedule.csv</code> on GitHub.</p>
   </footer>
 
+  <script src="liquid-glass.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

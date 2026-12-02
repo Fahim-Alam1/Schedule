@@ -50,6 +50,27 @@
     file: $('#file'),
   };
 
+  /* ---------------- Liquid glass ---------------- */
+  // Moving deep-blue and green light behind the page; schedule cards are glass (see liquid-glass.js).
+  const glass = window.LiquidGlass
+    ? window.LiquidGlass.create({ background: 'palette', tame: 0, bend: 1.6, rim: 32, rainbow: 0.18, shine: 0.9, shadow: 0.25 })
+    : null;
+  // The top bar has its own glass layer inside it (deep blue with soft moving light), so it moves
+  // with the sticky bar instead of with the page. It uses its own attribute, data-glass-top, so the
+  // page layer doesn't spend its 12-piece limit on the top bar.
+  const topGlass = window.LiquidGlass
+    ? window.LiquidGlass.create('.top', {
+      background: 'palette',
+      selector: '[data-glass-top]',
+      palette: { base: '#0F2D6B', blobs: ['#2A55A8', '#1E7A55', '#1B4592', '#3A6BC0'] },
+      bend: 1.3, rim: 16, rainbow: 0.15, shine: 1, shadow: 0.3,
+    })
+    : null;
+  // The script reads glass elements once, so re-scan after every redraw.
+  function syncGlass() { if (glass) glass.refresh(); }
+  function syncTopGlass() { if (topGlass) topGlass.refresh(); }
+  if (topGlass && topGlass.supported) document.documentElement.classList.add('glass-top');
+
   /* ---------------- Helpers ---------------- */
 
   function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -232,6 +253,7 @@
       b.type = 'button';
       b.dataset.key = key;
       b.setAttribute('aria-pressed', String(state.selected === key));
+      if (state.selected !== key) b.dataset.glassTop = ''; // the selected day stays solid white
       b.append(el('span', 'd', top), el('span', 'n', bottom));
       return b;
     };
@@ -247,6 +269,7 @@
     if (active && els.days.scrollWidth > els.days.clientWidth) {
       els.days.scrollLeft = active.offsetLeft - (els.days.clientWidth - active.offsetWidth) / 2;
     }
+    syncTopGlass();
   }
 
   function viewHead(title, count) {
@@ -310,6 +333,7 @@
     for (const p of people) {
       const isMe = p.key === state.me;
       const card = el('article', `card${isMe ? ' me' : ''}`);
+      card.dataset.glass = '';
 
       const head = el('div', 'card-head');
       const who = el('div', 'who');
@@ -394,6 +418,7 @@
       h.append(el('span', `dot ${kind}`), document.createTextNode(label));
       sec.append(h);
       const rows = el('div', 'rows');
+      rows.dataset.glass = '';
       for (const { p, s } of items) {
         const isMe = p.key === state.me;
         const row = el('div', `row${isMe ? ' me' : ''}`);
@@ -416,6 +441,7 @@
     renderRange();
     renderDays();
     els.main.replaceChildren(state.selected === 'week' ? renderWeek() : renderDay(state.selected));
+    syncGlass();
   }
 
   function renderBanner() {
@@ -429,6 +455,7 @@
 
   function showError(msg) {
     els.main.replaceChildren(emptyMsg(msg));
+    syncGlass();
   }
 
   /* ---------------- Data loading ---------------- */
@@ -463,6 +490,8 @@
   els.search.addEventListener('input', () => {
     state.query = els.search.value;
     els.main.replaceChildren(state.selected === 'week' ? renderWeek() : renderDay(state.selected));
+    syncGlass();
+    syncGlass();
   });
 
   els.days.addEventListener('click', (e) => {
