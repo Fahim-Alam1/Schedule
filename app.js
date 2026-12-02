@@ -33,7 +33,6 @@
     selected: 'week',
     query: '',
     me: safeGet(ME_KEY) || '',
-    preview: null,   // file name when showing a local file
     skipped: 0,
   };
 
@@ -45,9 +44,6 @@
     main: $('#main'),
     banner: $('#banner'),
     bannerText: $('#banner-text'),
-    bannerBack: $('#banner-back'),
-    loadBtn: $('#load-btn'),
-    file: $('#file'),
   };
 
   /* ---------------- Liquid glass ---------------- */
@@ -446,11 +442,9 @@
 
   function renderBanner() {
     const parts = [];
-    if (state.preview) parts.push(`Previewing “${state.preview}” on this device only.`);
     if (state.skipped) parts.push(`${state.skipped} row${state.skipped === 1 ? '' : 's'} could not be read and ${state.skipped === 1 ? 'was' : 'were'} skipped.`);
     els.banner.hidden = !parts.length;
     els.bannerText.textContent = parts.join(' ');
-    els.bannerBack.hidden = !state.preview;
   }
 
   function showError(msg) {
@@ -460,9 +454,9 @@
 
   /* ---------------- Data loading ---------------- */
 
-  function apply(text, previewName) {
+  function apply(text) {
     const data = buildSchedule(text); // throws on bad files
-    Object.assign(state, data, { preview: previewName || null });
+    Object.assign(state, data);
     const today = dateKey(new Date());
     if (state.selected !== 'week' && !state.dates.includes(state.selected)) state.selected = 'week';
     if (state._firstLoad !== false) {
@@ -477,7 +471,7 @@
     try {
       const res = await fetch(`${CSV_URL}?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`Could not load ${CSV_URL} (error ${res.status}).`);
-      apply(await res.text(), null);
+      apply(await res.text());
     } catch (err) {
       showError(err instanceof TypeError
         ? `Could not load ${CSV_URL}. If you opened this file directly, it needs to be served from a website (like GitHub Pages).`
@@ -490,7 +484,6 @@
   els.search.addEventListener('input', () => {
     state.query = els.search.value;
     els.main.replaceChildren(state.selected === 'week' ? renderWeek() : renderDay(state.selected));
-    syncGlass();
     syncGlass();
   });
 
@@ -509,28 +502,35 @@
     render();
   });
 
-  els.loadBtn.addEventListener('click', () => els.file.click());
-  els.file.addEventListener('change', async () => {
-    const f = els.file.files && els.file.files[0];
-    els.file.value = '';
-    if (!f) return;
-    try {
-      apply(await f.text(), f.name);
-      window.scrollTo({ top: 0 });
-    } catch (err) {
-      alert(`That file couldn't be used.\n\n${err.message}`);
-    }
-  });
-
-  els.bannerBack.addEventListener('click', () => {
-    state.preview = null;
-    loadPublished();
-  });
-
   // Refresh "On now" and the today marker when the user comes back to the tab.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.shifts.length) render();
   });
 
-  loadPublished();
+  /* ---------------- Preview page (preview.html) ---------------- */
+  // Shows a CSV picked on this device, so a new schedule can be checked before it goes on GitHub.
+  // Nothing is uploaded or saved.
+  function setupPreview() {
+    const pick = $('#pick'), file = $('#file'), note = $('#pick-note');
+    pick.addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      try {
+        state._firstLoad = true; // open on today (or the whole week) for each new file
+        apply(await f.text());
+        note.textContent = `Showing “${f.name}”. Only you can see this.`;
+        pick.textContent = 'Choose another file';
+      } catch (err) {
+        note.textContent = `That file couldn't be used. ${err.message}`;
+      }
+      syncGlass();
+    });
+    els.main.replaceChildren(emptyMsg('Choose a CSV file to see how the schedule will look.'));
+    syncGlass();
+  }
+
+  if (document.body.dataset.page === 'preview') setupPreview();
+  else loadPublished();
 })();

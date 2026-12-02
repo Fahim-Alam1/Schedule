@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0F2D6B">
+  <meta name="color-scheme" content="only light">
+  <title>Preview</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<!-- Preview page: shows a CSV picked on this device. Nothing is uploaded or saved. -->
+<body data-page="preview">
+  <header class="top">
+    <div class="top-inner">
+      <div class="title-row">
+        <h1>Preview</h1>
+        <span id="week-range" class="week-range"></span>
+      </div>
+      <label class="search">
+        <span class="visually-hidden">Search by name</span>
+        <input id="search" data-glass-top type="search" placeholder="Search name" autocomplete="off" autocapitalize="words" spellcheck="false">
+      </label>
+      <nav id="days" class="days" aria-label="Choose a day"></nav>
+    </div>
+  </header>
+
+  <section class="picker" data-glass>
+    <button id="pick" type="button" class="pick-btn">Choose CSV file</button>
+    <input id="file" type="file" accept=".csv,text/csv" hidden>
+    <p id="pick-note" class="pick-note">Check a new schedule before uploading it. The file stays on this device.</p>
+  </section>
+
+  <div id="banner" class="banner" hidden>
+    <p id="banner-text"></p>
+  </div>
+
+  <main id="main" class="main" aria-live="polite"></main>
+
+  <script src="liquid-glass.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

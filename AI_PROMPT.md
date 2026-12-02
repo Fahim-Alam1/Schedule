@@ -23,5 +23,4 @@ Reply with only the CSV inside one code block, then the list of any mismatches.
 ## Then
 
 1. Copy the CSV the AI gives you into a file named **`schedule.csv`**. Many AI chats also offer a download button.
-2. Optional: open the website, tap **Preview a CSV file** at the bottom, and pick your new file. This shows the new schedule on your device only, so you can check it first.
-3. Upload it to GitHub so everyone sees it. The steps are in [README.md](README.md#updating-the-schedule-every-week).
+2. Upload it to GitHub so everyone sees it. The steps are in [README.md](README.md#updating-the-schedule).

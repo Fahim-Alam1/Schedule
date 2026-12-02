@@ -14,7 +14,8 @@ A simple website for checking the weekly work schedule. It works best on phones.
 
 1. Give a photo of the new schedule to an AI, along with the prompt in [AI_PROMPT.md](AI_PROMPT.md).
 2. Save the answer as `schedule.csv`.
-3. On GitHub, go to **Add file → Upload files**, upload `schedule.csv`, and tap **Commit changes**.
+3. *(Optional)* Check it on the Preview page: https://fahim-alam1.github.io/Schedule/preview.html
+4. On GitHub, go to **Add file → Upload files**, upload `schedule.csv`, and tap **Commit changes**.
 
 The site updates in about a minute.
 
