@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0F2D6B">
+  <title>Work Schedule</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="title-row">
+        <h1>Schedule</h1>
+        <span id="week-range" class="week-range"></span>
+      </div>
+      <label class="search">
+        <span class="visually-hidden">Search by name</span>
+        <input id="search" type="search" placeholder="Search name" autocomplete="off" autocapitalize="words" spellcheck="false">
+      </label>
+      <nav id="days" class="days" aria-label="Choose a day"></nav>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    <p id="banner-text"></p>
+    <button id="banner-back" type="button" class="link-btn" hidden>Show published schedule</button>
+  </div>
+
+  <main id="main" class="main" aria-live="polite">
+    <p class="empty">Loading schedule…</p>
+  </main>
+
+  <footer class="foot">
+    <button id="load-btn" type="button" class="outline-btn">Preview a CSV file</button>
+    <input id="file" type="file" accept=".csv,text/csv" hidden>
+    <p class="foot-note">Previewing a file only changes what <em>this device</em> shows. To update the schedule for everyone, replace <code>schedule.csv</code> on GitHub.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
