@@ -32,6 +32,7 @@
     dates: [],       // ['YYYY-MM-DD', ...]
     selected: 'week',
     query: '',
+    focus: '',       // person picked in the left menu (their key); '' = everyone
     me: safeGet(ME_KEY) || '',
     skipped: 0,
   };
@@ -44,6 +45,11 @@
     main: $('#main'),
     banner: $('#banner'),
     bannerText: $('#banner-text'),
+    menuBtn: $('#menu-btn'),
+    people: $('#people'),
+    peopleList: $('#people-list'),
+    peopleCount: $('#people-count'),
+    scrim: $('#scrim'),
   };
 
   /* ---------------- Liquid glass ---------------- */
@@ -228,6 +234,7 @@
   /* ---------------- Rendering ---------------- */
 
   function matchesQuery(p) {
+    if (state.focus) return p.key === state.focus;
     const q = state.query.trim().toLowerCase();
     if (!q) return true;
     return p.name.toLowerCase().includes(q);
@@ -436,6 +443,7 @@
   function render() {
     renderRange();
     renderDays();
+    renderPeople();
     els.main.replaceChildren(state.selected === 'week' ? renderWeek() : renderDay(state.selected));
     syncGlass();
   }
@@ -452,11 +460,54 @@
     syncGlass();
   }
 
+  /* ---------------- Left menu: everyone in the current schedule ---------------- */
+  // Built from the loaded CSV every time it renders, so new or removed employees show up by themselves.
+
+  function personItem(key, label, sub, active, avatarText, isMe) {
+    const li = el('li');
+    const b = el('button', `person${isMe ? ' me' : ''}`);
+    b.type = 'button';
+    b.dataset.person = key;
+    if (active) b.setAttribute('aria-current', 'true');
+    const text = el('span', 'ptext');
+    text.append(el('span', 'pname', label), el('span', 'psub', sub));
+    b.append(el('span', 'avatar small', avatarText), text);
+    if (isMe) b.append(el('span', 'pme', '★'));
+    li.append(b);
+    return li;
+  }
+
+  function renderPeople() {
+    if (!els.peopleList) return;
+    const people = [...state.people].sort((a, b) => (b.key === state.me) - (a.key === state.me) || a.name.localeCompare(b.name));
+    els.peopleCount.textContent = people.length ? String(people.length) : '';
+    const items = [personItem('', 'Everyone', `${people.length} people`, !state.focus && !state.query.trim(), 'All')];
+    for (const p of people) {
+      items.push(personItem(p.key, p.name, `${fmtTotal(p.paid)} hrs`, state.focus === p.key, initials(p.name), p.key === state.me));
+    }
+    els.peopleList.replaceChildren(...items);
+  }
+
+  function setMenu(open) {
+    document.body.classList.toggle('menu-open', open);
+    els.scrim.hidden = !open;
+    els.menuBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const current = els.peopleList.querySelector('[aria-current="true"]') || els.peopleList.querySelector('button');
+      if (current) current.focus({ preventScroll: true });
+    }
+  }
+
   /* ---------------- Data loading ---------------- */
 
   function apply(text) {
     const data = buildSchedule(text); // throws on bad files
     Object.assign(state, data);
+    // A new schedule may drop the person picked in the menu.
+    if (state.focus && !state.people.some((p) => p.key === state.focus)) {
+      state.focus = '';
+      els.search.value = state.query;
+    }
     const today = dateKey(new Date());
     if (state.selected !== 'week' && !state.dates.includes(state.selected)) state.selected = 'week';
     if (state._firstLoad !== false) {
@@ -483,8 +534,27 @@
 
   els.search.addEventListener('input', () => {
     state.query = els.search.value;
+    state.focus = ''; // typing replaces a name picked in the menu
     els.main.replaceChildren(state.selected === 'week' ? renderWeek() : renderDay(state.selected));
     syncGlass();
+    renderPeople();
+  });
+
+  els.menuBtn.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  els.scrim.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+
+  els.peopleList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-person]');
+    if (!b) return;
+    const p = state.people.find((x) => x.key === b.dataset.person);
+    state.focus = p ? p.key : '';
+    state.query = '';
+    els.search.value = p ? p.name : '';
+    if (p) state.selected = 'week'; // show their whole week
+    render();
+    setMenu(false);
+    window.scrollTo({ top: 0 });
   });
 
   els.days.addEventListener('click', (e) => {

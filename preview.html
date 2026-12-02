@@ -14,6 +14,9 @@
   <header class="top">
     <div class="top-inner">
       <div class="title-row">
+        <button id="menu-btn" type="button" class="menu-btn" aria-label="Show all names" aria-controls="people" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
         <h1>Preview</h1>
         <span id="week-range" class="week-range"></span>
       </div>
@@ -24,6 +27,15 @@
       <nav id="days" class="days" aria-label="Choose a day"></nav>
     </div>
   </header>
+
+  <nav id="people" class="people" aria-label="All employees">
+    <div class="people-head">
+      <h2>People</h2>
+      <span id="people-count" class="count"></span>
+    </div>
+    <ul id="people-list" class="people-list"></ul>
+  </nav>
+  <div id="scrim" class="scrim" hidden></div>
 
   <section class="picker" data-glass>
     <button id="pick" type="button" class="pick-btn">Choose CSV file</button>
