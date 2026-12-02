@@ -238,7 +238,7 @@ void main(){
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 9, 13, 255]));
     gl.uniform1i(U.uImg, 0);
 
-    let img = null, els = [], W = 0, H = 0, DPR = 1, raf = 0, visible = true, dirty = true, lastKey = '';
+    let img = null, els = [], W = 0, H = 0, DPR = 1, raf = 0, visible = true, dirty = true, lastKey = '', paused = false;
     const light = { x: 0, y: 0, set: false };
     const t0 = performance.now();
 
@@ -299,7 +299,7 @@ void main(){
 
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
-      if (!visible || document.hidden) return;
+      if (!visible || paused || document.hidden) return;
       if (page && place()) dirty = true;
       const origin = box();
       const rects = [], radii = [];
@@ -378,6 +378,8 @@ void main(){
         dirty = true;
       },
       refresh,
+      // Schedule-site addition: stop drawing while the area is hidden (e.g. a closed menu).
+      pause(on) { paused = !!on; dirty = true; },
       destroy() {
         cancelAnimationFrame(raf);
         ro.disconnect();

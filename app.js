@@ -83,6 +83,22 @@
   function syncTopGlass() { if (topGlass) topGlass.refresh(); }
   if (topGlass && topGlass.supported) document.documentElement.classList.add('glass-top');
 
+  // The left menu has its own glass layer too. It sits inside the scrolling list, so it scrolls
+  // with the names (no lag). The list is one glass card (data-glass-menu).
+  const menuGlass = window.LiquidGlass
+    ? window.LiquidGlass.create('#people-stage', {
+      background: 'palette', selector: '[data-glass-menu]', tame: 0,
+      bend: 1.6, rim: 28, rainbow: 0.18, shine: 0.9, shadow: 0.25,
+    })
+    : null;
+  // Only draw it while it can be seen: always on wide screens, on phones only while the menu is open.
+  const wideScreen = matchMedia('(min-width: 1100px)');
+  function syncMenuGlass() {
+    if (menuGlass && menuGlass.pause) menuGlass.pause(!(wideScreen.matches || document.body.classList.contains('menu-open')));
+  }
+  wideScreen.addEventListener('change', syncMenuGlass);
+  syncMenuGlass();
+
   /* ---------------- Helpers ---------------- */
 
   function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -540,6 +556,7 @@
     document.body.classList.toggle('menu-open', open);
     els.scrim.hidden = !open;
     els.menuBtn.setAttribute('aria-expanded', String(open));
+    syncMenuGlass();
     if (open) {
       const current = els.peopleList.querySelector('[aria-current="true"]') || els.peopleList.querySelector('button');
       if (current) current.focus({ preventScroll: true });
