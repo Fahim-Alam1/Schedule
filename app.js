@@ -11,12 +11,20 @@
   const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  const GROUPS = [
-    { label: 'Early morning', from: 0, to: 5 * 60 },
-    { label: 'Morning', from: 5 * 60, to: 12 * 60 },
-    { label: 'Afternoon', from: 12 * 60, to: 17 * 60 },
-    { label: 'Evening & night', from: 17 * 60, to: 24 * 60 },
-  ];
+  const KINDS = {
+    morning: { label: 'Morning', hint: 'starts before 12 PM' },
+    day: { label: 'Day', hint: '12–4 PM start' },
+    evening: { label: 'Evening', hint: '5 PM+ start' },
+    overnight: { label: 'Overnight', hint: 'ends after midnight' },
+  };
+
+  // A shift that runs past midnight (or starts at midnight) is overnight; otherwise go by start time.
+  function shiftKind(s) {
+    if ((s.end < s.start && s.end > 0) || s.start === 0) return 'overnight';
+    if (s.start < 12 * 60) return 'morning';
+    if (s.start < 17 * 60) return 'day';
+    return 'evening';
+  }
 
   const state = {
     shifts: [],
@@ -66,7 +74,7 @@
     const h24 = Math.floor(min / 60) % 24;
     const m = min % 60;
     const h = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h}:${pad(m)} ${h24 < 12 ? 'AM' : 'PM'}`;
+    return `${pad(h)}:${pad(m)} ${h24 < 12 ? 'AM' : 'PM'}`;
   }
   function fmtLen(min) {
     const h = Math.floor(min / 60), m = min % 60;
@@ -249,14 +257,50 @@
 
   function emptyMsg(text) { return el('p', 'empty', text); }
 
+  function initials(name) {
+    const w = name.split(' ').filter(Boolean);
+    return ((w[0] || '')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+  }
+
+  function legend(countText) {
+    const wrap = el('div', 'legend-wrap');
+    wrap.append(el('p', 'legend-count', countText));
+    const ul = el('ul', 'legend');
+    for (const [k, v] of Object.entries(KINDS)) {
+      const li = el('li');
+      li.append(el('span', `dot ${k}`), document.createTextNode(`${v.label} · ${v.hint}`));
+      ul.append(li);
+    }
+    wrap.append(ul);
+    return wrap;
+  }
+
+  // compact: no type label (the day view's group heading already says it).
+  function shiftBlock(s, extra, compact) {
+    const kind = shiftKind(s);
+    const b = el('div', `block ${kind}${compact ? ' compact' : ''}`);
+    if (!compact || extra) {
+      const top = el('div', 'block-top');
+      if (!compact) top.append(el('span', 'block-kind', KINDS[kind].label));
+      if (extra) top.append(extra);
+      b.append(top);
+    }
+    b.append(el('div', 'block-time', `${fmtTime(s.start)} – ${fmtTime(s.end)}`));
+    return b;
+  }
+
   function renderWeek() {
     const today = dateKey(new Date());
+    const total = state.people.length;
     const people = state.people
       .filter(matchesQuery)
       .sort((a, b) => (b.key === state.me) - (a.key === state.me) || a.name.localeCompare(b.name));
+    const openDates = new Set(state.shifts.map((s) => s.date));
 
     const frag = document.createDocumentFragment();
-    frag.append(viewHead('Whole week', `${people.length} ${people.length === 1 ? 'person' : 'people'}`));
+    frag.append(legend(people.length === total
+      ? `Showing all ${total} people`
+      : `Showing ${people.length} of ${total} people`));
     if (!people.length) {
       frag.append(emptyMsg(`No one matches “${state.query.trim()}”.`));
       return frag;
@@ -266,27 +310,31 @@
     for (const p of people) {
       const isMe = p.key === state.me;
       const card = el('article', `card${isMe ? ' me' : ''}`);
-      const head = el('div', 'card-head');
-      const star = el('button', 'star', isMe ? '★' : '☆');
-      star.type = 'button';
-      star.dataset.me = p.key;
-      star.setAttribute('aria-pressed', String(isMe));
-      star.setAttribute('aria-label', isMe ? `Unmark ${p.name} as me` : `Mark ${p.name} as me`);
-      star.title = isMe ? 'This is you' : 'This is me';
-      head.append(el('h3', null, p.name), el('span', 'total', `${fmtTotal(p.paid)} hrs`), star);
 
-      const list = el('ul', 'shifts');
-      let prevDate = '';
-      for (const s of p.shifts) {
-        const d = keyToDate(s.date);
-        const li = el('li', s.date === today ? 'today' : '');
-        li.append(
-          el('span', `day${s.date === prevDate ? ' repeat' : ''}`, `${DAY_SHORT[d.getDay()]} ${d.getDate()}`),
-          el('span', 'time', `${fmtTime(s.start)} – ${fmtTime(s.end)}`),
-          el('span', 'len', fmtLen(s.dur)),
-        );
+      const head = el('div', 'card-head');
+      const who = el('div', 'who');
+      const meBtn = el('button', 'me-btn', isMe ? '★ This is you' : '☆ This is me');
+      meBtn.type = 'button';
+      meBtn.dataset.me = p.key;
+      meBtn.setAttribute('aria-pressed', String(isMe));
+      who.append(el('h3', null, p.name), meBtn);
+      const tot = el('div', 'total');
+      tot.append(el('strong', null, fmtTotal(p.paid)), el('span', null, 'Hrs / wk'));
+      head.append(el('div', 'avatar', initials(p.name)), who, tot);
+
+      const list = el('ul', 'week-days');
+      for (const key of state.dates) {
+        const d = keyToDate(key);
+        const li = el('li', key === today ? 'today' : '');
+        const label = el('div', 'dlabel');
+        label.append(el('strong', null, DAY_SHORT[d.getDay()]), el('span', null, `${MONTHS[d.getMonth()]} ${d.getDate()}`));
+        const slot = el('div', 'dshifts');
+        const mine = p.shifts.filter((s) => s.date === key);
+        if (mine.length) mine.forEach((s) => slot.append(shiftBlock(s)));
+        else if (!openDates.has(key)) slot.append(el('span', 'closed', 'Closed'));
+        else slot.append(el('span', 'off', 'Off'));
+        li.append(label, slot);
         list.append(li);
-        prevDate = s.date;
       }
       card.append(head, list);
       grid.append(card);
@@ -314,6 +362,7 @@
       `${DAY_LONG[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}${isToday ? ' · Today' : ''}`,
       `${peopleCount} working`,
     ));
+    if (list.length) frag.append(legend('').querySelector('.legend'));
 
     // On today's view, also show overnight shifts from yesterday that are still going on.
     const carry = [];
@@ -333,27 +382,28 @@
       return frag;
     }
 
-    const sections = [{ label: 'Still on from last night', items: carry }].concat(
-      GROUPS.map((g) => ({ label: g.label, items: list.filter((x) => x.s.start >= g.from && x.s.start < g.to) })),
+    const sections = [{ label: 'Still on from last night', kind: 'overnight', items: carry }].concat(
+      Object.entries(KINDS).map(([k, v]) => ({ label: v.label, kind: k, items: list.filter((x) => shiftKind(x.s) === k) })),
     );
 
-    for (const { label, items } of sections) {
+    for (const { label, kind, items } of sections) {
       const fromYesterday = items === carry;
       if (!items.length) continue;
       const sec = el('section', 'group');
-      sec.append(el('h3', null, label));
+      const h = el('h3');
+      h.append(el('span', `dot ${kind}`), document.createTextNode(label));
+      sec.append(h);
       const rows = el('div', 'rows');
       for (const { p, s } of items) {
-        const row = el('div', `row${p.key === state.me ? ' me' : ''}`);
-        const meta = el('span', 'meta');
-        meta.append(el('span', 'len', fmtLen(s.dur)));
-        if (fromYesterday || (isToday && nowMin >= s.start && nowMin < s.start + s.dur)) meta.append(el('span', 'tag', 'On now'));
-        if (p.key === state.me) meta.append(el('span', 'tag outline', 'You'));
-        row.append(
-          el('span', 'name', p.name),
-          el('span', 'time', `${fmtTime(s.start)} – ${fmtTime(s.end)}`),
-          meta,
-        );
+        const isMe = p.key === state.me;
+        const row = el('div', `row${isMe ? ' me' : ''}`);
+        const who = el('div', 'row-who');
+        const nameLine = el('div', 'name-line');
+        nameLine.append(el('span', 'name', p.name));
+        if (isMe) nameLine.append(el('span', 'tag outline', 'You'));
+        who.append(el('div', 'avatar small', initials(p.name)), nameLine);
+        const onNow = fromYesterday || (isToday && nowMin >= s.start && nowMin < s.start + s.dur);
+        row.append(who, shiftBlock(s, onNow ? el('span', 'tag', 'On now') : null, true));
         rows.append(row);
       }
       sec.append(rows);
