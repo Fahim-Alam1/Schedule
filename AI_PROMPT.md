@@ -22,5 +22,5 @@ Reply with only the CSV inside one code block, then the list of any mismatches.
 
 ## Then
 
-1. Copy the CSV the AI gives you into a file named **`schedule.csv`**. Many AI chats also offer a download button.
-2. Upload it to GitHub so everyone sees it. The steps are in [README.md](README.md#updating-the-schedule).
+1. Copy the rows the AI gives you, without the `Name,Date,Start,End` line.
+2. Paste them at the bottom of `schedule.csv` on GitHub. The steps are in [README.md](README.md#adding-a-new-week).

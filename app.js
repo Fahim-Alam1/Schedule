@@ -2,6 +2,10 @@
   'use strict';
 
   const CSV_URL = 'schedule.csv';
+  // The store's schedule weeks run Wednesday to Tuesday (0 = Sunday … 3 = Wednesday).
+  const WEEK_STARTS_ON = 3;
+  // Weeks that ended more than this many days ago are hidden.
+  const KEEP_PAST_DAYS = 7;
   const ME_KEY = 'schedule.me';
   // Matches the paper schedule: shifts of 5 hours or more include an unpaid 30-minute break.
   const BREAK_AFTER_MIN = 5 * 60;
@@ -33,6 +37,8 @@
     selected: 'week',
     query: '',
     focus: '',       // person picked in the left menu (their key); '' = everyone
+    weeks: [],       // [{ n, dates: [7 keys], shifts }] — the weeks that can be shown
+    weekPos: 0,      // which of state.weeks is showing
     me: safeGet(ME_KEY) || '',
     skipped: 0,
   };
@@ -40,6 +46,10 @@
   const $ = (sel) => document.querySelector(sel);
   const els = {
     range: $('#week-range'),
+    weekNav: $('#week-nav'),
+    weekName: $('#week-name'),
+    weekPrev: $('#week-prev'),
+    weekNext: $('#week-next'),
     search: $('#search'),
     days: $('#days'),
     main: $('#main'),
@@ -86,6 +96,13 @@
   }
 
   const pad = (n) => String(n).padStart(2, '0');
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  // A fixed week-start date; week numbers count 7-day blocks from it.
+  const WEEK_ZERO = new Date(2026, 0, 7 - ((3 - WEEK_STARTS_ON + 7) % 7)); // Jan 7 2026 was a Wednesday
+  function weekNumber(key) {
+    const days = Math.round((keyToDate(key) - WEEK_ZERO) / 86400000);
+    return Math.floor(days / 7);
+  }
   const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   // Build dates from parts so they stay in local time (new Date('2026-11-25') would be UTC).
   function keyToDate(key) {
@@ -205,30 +222,46 @@
     }
     if (!shifts.length) throw new Error('No valid shifts were found in the file.');
 
-    // People, keyed by name (case-insensitive).
+    // The file can hold several weeks (new weeks are added at the bottom), so drop exact repeats,
+    // e.g. the same week pasted twice.
+    const seen = new Set();
+    const unique = shifts.filter((sh) => {
+      const k = `${sh.name.toLowerCase()}|${sh.date}|${sh.start}|${sh.end}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    // Split into the store's weeks (WEEK_STARTS_ON to the day before). Every week gets all 7 days,
+    // so a day nobody works (e.g. a holiday) still has a button.
+    const byWeek = new Map();
+    for (const sh of unique) {
+      const w = weekNumber(sh.date);
+      if (!byWeek.has(w)) byWeek.set(w, []);
+      byWeek.get(w).push(sh);
+    }
+    const weeks = [...byWeek.keys()].sort((a, b) => a - b).map((n) => ({
+      n,
+      dates: Array.from({ length: 7 }, (_, d) => dateKey(addDays(WEEK_ZERO, n * 7 + d))),
+      shifts: byWeek.get(n),
+    }));
+
+    return { shifts: unique, weeks, skipped };
+  }
+
+  // People working in a set of shifts, keyed by name (case-insensitive), with their paid hours.
+  function peopleFor(shifts) {
     const byKey = new Map();
-    for (const s of shifts) {
-      const key = s.name.toLowerCase();
-      if (!byKey.has(key)) byKey.set(key, { key, name: s.name, id: s.id, shifts: [], paid: 0 });
+    for (const sh of shifts) {
+      const key = sh.name.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, { key, name: sh.name, shifts: [], paid: 0 });
       const p = byKey.get(key);
-      p.shifts.push(s);
-      p.paid += paidMinutes(s.dur);
-      if (!p.id && s.id) p.id = s.id;
+      p.shifts.push(sh);
+      p.paid += paidMinutes(sh.dur);
     }
     const people = [...byKey.values()];
     for (const p of people) p.shifts.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
-
-    // Day buttons: every date from first to last, so days nobody works (e.g. a holiday) still appear.
-    const keys = [...new Set(shifts.map((s) => s.date))].sort();
-    let dates = keys;
-    const first = keyToDate(keys[0]), last = keyToDate(keys[keys.length - 1]);
-    const span = Math.round((last - first) / 86400000) + 1;
-    if (span <= 14) {
-      dates = [];
-      for (let i = 0; i < span; i++) dates.push(dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i)));
-    }
-
-    return { shifts, people, dates, skipped };
+    return people;
   }
 
   /* ---------------- Rendering ---------------- */
@@ -241,11 +274,24 @@
   }
 
   function renderRange() {
-    if (!state.dates.length) { els.range.textContent = ''; return; }
+    if (!state.dates.length) { els.range.textContent = ''; els.weekNav.hidden = true; return; }
+    els.weekNav.hidden = false;
     const a = keyToDate(state.dates[0]), b = keyToDate(state.dates[state.dates.length - 1]);
     const left = `${MONTHS[a.getMonth()]} ${a.getDate()}`;
     const right = a.getMonth() === b.getMonth() ? `${b.getDate()}` : `${MONTHS[b.getMonth()]} ${b.getDate()}`;
     els.range.textContent = `${left} – ${right}`;
+
+    // "This week", "Next week" or "Last week", counted from today.
+    const diff = state.weeks[state.weekPos].n - weekNumber(dateKey(new Date()));
+    els.weekName.textContent = diff === 0 ? 'This week' : diff === 1 ? 'Next week' : diff === -1 ? 'Last week' : `Week of ${left}`;
+    els.weekName.classList.toggle('current', diff === 0);
+
+    const many = state.weeks.length > 1;
+    els.weekPrev.hidden = els.weekNext.hidden = !many;
+    els.weekPrev.disabled = state.weekPos === 0;
+    els.weekNext.disabled = state.weekPos === state.weeks.length - 1;
+    // Green dot on › when a later week is posted and you're not looking at it.
+    els.weekNext.classList.toggle('has-more', !els.weekNext.disabled);
   }
 
   function renderDays() {
@@ -395,9 +441,11 @@
     const carry = [];
     if (isToday) {
       const prevKey = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
-      for (const p of state.people) {
-        if (!matchesQuery(p)) continue;
-        for (const s of p.shifts) if (s.date === prevKey && s.overnight && nowMin < s.end) carry.push({ p, s });
+      // Look in every shift, not just this week's: yesterday may be the last day of the week before.
+      for (const s of state.shifts) {
+        if (s.date !== prevKey || !s.overnight || nowMin >= s.end) continue;
+        const p = { key: s.name.toLowerCase(), name: s.name };
+        if (matchesQuery(p)) carry.push({ p, s });
       }
       carry.sort((a, b) => a.s.end - b.s.end);
     }
@@ -502,20 +550,36 @@
 
   function apply(text) {
     const data = buildSchedule(text); // throws on bad files
-    Object.assign(state, data);
-    // A new schedule may drop the person picked in the menu.
+    const today = dateKey(new Date());
+    const cutoff = dateKey(addDays(new Date(), -KEEP_PAST_DAYS));
+    // Hide weeks that ended a while ago (keep the latest one if that's all there is).
+    let weeks = data.weeks.filter((w) => w.dates[6] >= cutoff);
+    if (!weeks.length) weeks = [data.weeks[data.weeks.length - 1]];
+    state.shifts = data.shifts;
+    state.skipped = data.skipped;
+    state.weeks = weeks;
+    // Open on the week with today in it, else the next one coming up, else the latest.
+    let pos = weeks.findIndex((w) => w.dates.includes(today));
+    if (pos === -1) pos = weeks.findIndex((w) => w.dates[0] > today);
+    if (pos === -1) pos = weeks.length - 1;
+    selectWeek(pos);
+    renderBanner();
+    render();
+  }
+
+  // Show one week: its 7 day buttons, the people working it and their hours that week.
+  function selectWeek(pos) {
+    state.weekPos = pos;
+    const w = state.weeks[pos];
+    state.dates = w.dates;
+    state.people = peopleFor(w.shifts);
+    // The person picked in the menu may not work this week.
     if (state.focus && !state.people.some((p) => p.key === state.focus)) {
       state.focus = '';
       els.search.value = state.query;
     }
     const today = dateKey(new Date());
-    if (state.selected !== 'week' && !state.dates.includes(state.selected)) state.selected = 'week';
-    if (state._firstLoad !== false) {
-      state.selected = state.dates.includes(today) ? today : 'week';
-      state._firstLoad = false;
-    }
-    renderBanner();
-    render();
+    state.selected = state.dates.includes(today) ? today : 'week';
   }
 
   async function loadPublished() {
@@ -557,6 +621,16 @@
     window.scrollTo({ top: 0 });
   });
 
+  function goWeek(step) {
+    const pos = state.weekPos + step;
+    if (pos < 0 || pos >= state.weeks.length) return;
+    selectWeek(pos);
+    render();
+    window.scrollTo({ top: 0 });
+  }
+  els.weekPrev.addEventListener('click', () => goWeek(-1));
+  els.weekNext.addEventListener('click', () => goWeek(1));
+
   els.days.addEventListener('click', (e) => {
     const b = e.target.closest('.day-btn');
     if (!b) return;
@@ -588,7 +662,6 @@
       file.value = '';
       if (!f) return;
       try {
-        state._firstLoad = true; // open on today (or the whole week) for each new file
         apply(await f.text());
         note.textContent = `Showing “${f.name}”. Only you can see this.`;
         pick.textContent = 'Choose another file';

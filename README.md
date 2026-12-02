@@ -6,18 +6,22 @@ A simple website for checking the weekly work schedule. It works best on phones.
 
 ## Features
 
-- Search by name
-- See the whole week, or tap a day to see who's working
+- Search by name, or pick someone from the ☰ menu
+- Switch between this week and next week; tap a day to see who's working
 - Tap ☆ on your card to pin yourself to the top
 
-## Updating the schedule
+## Adding a new week
+
+`schedule.csv` can hold more than one week. The site opens on the current week and shows next week once it's added.
 
 1. Give a photo of the new schedule to an AI, along with the prompt in [AI_PROMPT.md](AI_PROMPT.md).
-2. Save the answer as `schedule.csv`.
-3. *(Optional)* Check it on the Preview page: https://fahim-alam1.github.io/Schedule/preview.html
-4. On GitHub, go to **Add file → Upload files**, upload `schedule.csv`, and tap **Commit changes**.
+2. *(Optional)* Check the AI's file on the Preview page: https://fahim-alam1.github.io/Schedule/preview.html
+3. On GitHub, open `schedule.csv` and tap ✏️ **Edit**.
+4. Paste the new rows at the bottom, without the `Name,Date,Start,End` line, then tap **Commit changes**.
 
-The site updates in about a minute.
+The site updates in about a minute. Weeks that ended more than a week ago are hidden automatically; you can delete their rows whenever you like.
+
+To fix a week that's already posted, replace that week's rows instead of adding them again.
 
 ## CSV format
 

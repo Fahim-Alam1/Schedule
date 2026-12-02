@@ -18,7 +18,14 @@
           <span></span><span></span><span></span>
         </button>
         <h1>Preview</h1>
-        <span id="week-range" class="week-range"></span>
+        <div id="week-nav" class="week-nav" hidden>
+          <button id="week-prev" type="button" data-glass-top class="week-arrow" aria-label="Previous week">‹</button>
+          <div class="week-label" aria-live="polite">
+            <span id="week-name" class="week-name"></span>
+            <span id="week-range" class="week-range"></span>
+          </div>
+          <button id="week-next" type="button" data-glass-top class="week-arrow" aria-label="Next week">›</button>
+        </div>
       </div>
       <label class="search">
         <span class="visually-hidden">Search by name</span>

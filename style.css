@@ -73,7 +73,36 @@ h1 { flex: 1; font-size: 20px; margin: 0; letter-spacing: 0.2px; }
 }
 .menu-btn span { display: block; height: 2px; border-radius: 2px; background: #fff; }
 .menu-btn:focus-visible { outline: 3px solid var(--green); }
-.week-range { font-size: 14px; opacity: 0.85; white-space: nowrap; }
+/* Week switcher: ‹ This week · Dec 2 – 8 › */
+.week-nav { display: flex; align-items: center; gap: 2px; }
+.week-nav[hidden] { display: none; }
+.week-label { display: flex; flex-direction: column; align-items: center; min-width: 84px; line-height: 1.15; }
+.week-name { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.75; }
+.week-name.current { color: #7FD4A2; opacity: 1; }
+.week-range { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.week-arrow {
+  position: relative;
+  width: 36px; height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  padding-bottom: 3px;
+}
+.week-arrow[hidden] { display: none; }
+.week-arrow:disabled { opacity: 0.3; cursor: default; }
+.week-arrow.has-more::after {
+  content: "";
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.week-arrow:focus-visible { outline: 3px solid var(--green); }
 
 .search input {
   width: 100%;
