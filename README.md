@@ -42,36 +42,10 @@ The site also accepts these variations: `06:00AM`, `6am`, `18:00`, dates like `1
 
 ## Updating the schedule every week
 
-1. Take a photo of the new schedule. Give it to an AI along with the prompt in `AI_PROMPT.md`, and save the answer as a `.csv` file. The file name doesn't matter.
-2. Open the website and tap **Preview a CSV file** at the bottom. Pick the file and check that the schedule looks right.
-3. Tap **Publish for everyone** in the green box at the top. This button only appears on a device you've connected; see the next section.
+1. Take a photo of the new schedule. Give it to an AI along with the prompt in `AI_PROMPT.md`, and save the answer as `schedule.csv`.
+2. *(Optional check)* Open the website, tap **Preview a CSV file** at the bottom, and pick the file. This shows it only on your device.
+3. On GitHub, open the repository, tap **Add file → Upload files**, choose the new `schedule.csv`, and tap **Commit changes**. It replaces the old one.
 4. Within about a minute, everyone who opens or refreshes the site sees the new week.
-
-If you haven't connected a device, use this instead: on GitHub, open the repository, tap **Add file → Upload files**, choose the new file (named exactly `schedule.csv`), and tap **Commit changes**.
-
-## Publishing from the website (one-time setup per phone)
-
-The site can upload the CSV to GitHub for you. Coworkers never see this. It only works on a device where you've saved a token.
-
-**1. Create a token** (a password that can only change this one repository):
-
-1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token** (direct link: github.com/settings/personal-access-tokens/new).
-2. Give it a name, for example `schedule-site`. Set an expiration, for example 1 year.
-3. Under **Repository access**, choose **Only select repositories** and pick `schedule`.
-4. Under **Permissions → Repository permissions**, set **Contents** to **Read and write**. Leave everything else alone.
-5. Tap **Generate token** and copy it. It starts with `github_pat_`.
-
-**2. Connect your phone:**
-
-1. Open the site with `#admin` at the end, for example `https://YOUR-USERNAME.github.io/schedule/#admin`.
-2. Scroll to **Admin: publish to GitHub**. The repository is usually filled in already; if not, type `YOUR-USERNAME/schedule`.
-3. Paste the token and tap **Save & test**. You should see "Connected".
-
-**Safety:**
-- The token is stored only in that browser on that phone. It is never put into the repository.
-- Anyone who has your unlocked phone could replace the schedule, but they couldn't do anything else to your GitHub account.
-- To disconnect a phone, tap **Forget token**. To shut the token off everywhere, delete it on GitHub under the same Fine-grained tokens page.
-- Every publish is saved as a commit, so you can always restore an earlier week from the repository's history.
 
 ## Running it on your computer
 

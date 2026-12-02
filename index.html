@@ -25,10 +25,7 @@
 
   <div id="banner" class="banner" hidden>
     <p id="banner-text"></p>
-    <div class="banner-actions">
-      <button id="banner-publish" type="button" class="solid-btn" hidden>Publish for everyone</button>
-      <button id="banner-back" type="button" class="link-btn" hidden>Show published schedule</button>
-    </div>
+    <button id="banner-back" type="button" class="link-btn" hidden>Show published schedule</button>
   </div>
 
   <main id="main" class="main" aria-live="polite">
@@ -39,25 +36,6 @@
     <button id="load-btn" type="button" class="outline-btn">Preview a CSV file</button>
     <input id="file" type="file" accept=".csv,text/csv" hidden>
     <p class="foot-note">Previewing a file only changes what <em>this device</em> shows. To update the schedule for everyone, replace <code>schedule.csv</code> on GitHub.</p>
-
-    <section id="admin" class="admin" hidden aria-labelledby="admin-title">
-      <h2 id="admin-title">Admin: publish to GitHub</h2>
-      <p class="admin-help">Once this phone is connected, pick a new CSV with <strong>Preview a CSV file</strong>. Then tap <strong>Publish for everyone</strong>. The token is saved only in this browser.</p>
-      <label class="field">
-        <span>Repository</span>
-        <input id="admin-repo" type="text" placeholder="username/schedule" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span>GitHub token</span>
-        <input id="admin-token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </label>
-      <div class="admin-actions">
-        <button id="admin-save" type="button" class="solid-btn">Save &amp; test</button>
-        <button id="admin-forget" type="button" class="outline-btn">Forget token</button>
-      </div>
-      <p id="admin-status" class="admin-status" role="status"></p>
-      <a href="#" id="admin-exit" class="link-btn">Hide admin</a>
-    </section>
   </footer>
 
   <script src="app.js"></script>

@@ -38,16 +38,8 @@
     banner: $('#banner'),
     bannerText: $('#banner-text'),
     bannerBack: $('#banner-back'),
-    bannerPublish: $('#banner-publish'),
     loadBtn: $('#load-btn'),
     file: $('#file'),
-    admin: $('#admin'),
-    adminRepo: $('#admin-repo'),
-    adminToken: $('#admin-token'),
-    adminSave: $('#admin-save'),
-    adminForget: $('#admin-forget'),
-    adminStatus: $('#admin-status'),
-    adminExit: $('#admin-exit'),
   };
 
   /* ---------------- Helpers ---------------- */
@@ -221,7 +213,7 @@
     const a = keyToDate(state.dates[0]), b = keyToDate(state.dates[state.dates.length - 1]);
     const left = `${MONTHS[a.getMonth()]} ${a.getDate()}`;
     const right = a.getMonth() === b.getMonth() ? `${b.getDate()}` : `${MONTHS[b.getMonth()]} ${b.getDate()}`;
-    els.range.textContent = state.dates.length === 1 ? left : `${left} – ${right}`;
+    els.range.textContent = `${left} – ${right}`;
   }
 
   function renderDays() {
@@ -378,18 +370,11 @@
 
   function renderBanner() {
     const parts = [];
-    if (state.notice) parts.push(state.notice);
-    if (state.preview) {
-      parts.push(ghConfig()
-        ? `Previewing “${state.preview}”. Check it, then publish it for everyone.`
-        : `Previewing “${state.preview}” on this device only.`);
-    }
+    if (state.preview) parts.push(`Previewing “${state.preview}” on this device only.`);
     if (state.skipped) parts.push(`${state.skipped} row${state.skipped === 1 ? '' : 's'} could not be read and ${state.skipped === 1 ? 'was' : 'were'} skipped.`);
     els.banner.hidden = !parts.length;
-    els.banner.classList.toggle('error', !!state.noticeIsError);
     els.bannerText.textContent = parts.join(' ');
     els.bannerBack.hidden = !state.preview;
-    els.bannerPublish.hidden = !(state.preview && ghConfig());
   }
 
   function showError(msg) {
@@ -400,12 +385,7 @@
 
   function apply(text, previewName) {
     const data = buildSchedule(text); // throws on bad files
-    Object.assign(state, data, {
-      preview: previewName || null,
-      previewText: previewName ? text : null,
-      notice: '',
-      noticeIsError: false,
-    });
+    Object.assign(state, data, { preview: previewName || null });
     const today = dateKey(new Date());
     if (state.selected !== 'week' && !state.dates.includes(state.selected)) state.selected = 'week';
     if (state._firstLoad !== false) {
@@ -467,156 +447,6 @@
     state.preview = null;
     loadPublished();
   });
-
-  /* ---------------- Publishing to GitHub ---------------- */
-  // The token lives only in this browser's localStorage. It is sent only to api.github.com.
-
-  const GH_TOKEN_KEY = 'schedule.ghToken';
-  const GH_REPO_KEY = 'schedule.ghRepo';
-  const GH_BRANCH = 'main';
-  const REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
-
-  function ghConfig() {
-    const token = safeGet(GH_TOKEN_KEY), repo = safeGet(GH_REPO_KEY);
-    return token && repo ? { token, repo } : null;
-  }
-
-  // On https://USER.github.io/REPO/ the repository is USER/REPO.
-  function guessRepo() {
-    const m = location.hostname.match(/^([A-Za-z0-9-]+)\.github\.io$/i);
-    if (!m) return '';
-    const seg = location.pathname.split('/').filter(Boolean)[0];
-    return `${m[1]}/${seg && !seg.includes('.') ? seg : location.hostname}`;
-  }
-
-  function toBase64(text) {
-    const bytes = new TextEncoder().encode(text);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(bin);
-  }
-
-  async function ghRequest({ token, repo }, method, body) {
-    const url = `https://api.github.com/repos/${repo}/contents/${CSV_URL}` + (method === 'GET' ? `?ref=${GH_BRANCH}&t=${Date.now()}` : '');
-    let res;
-    try {
-      res = await fetch(url, {
-        method,
-        cache: 'no-store',
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${token}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-    } catch {
-      throw new Error('Could not reach GitHub. Check your internet connection.');
-    }
-    if (res.status === 404 && method === 'GET') return null; // file not there yet
-    if (!res.ok) {
-      if (res.status === 401) throw new Error('GitHub rejected the token. It may be wrong or expired.');
-      if (res.status === 403 || res.status === 404) {
-        throw new Error(`This token can't change ${repo}. Check the repository name, and that the token has "Contents: Read and write" for it.`);
-      }
-      if (res.status === 409) throw Object.assign(new Error('conflict'), { conflict: true });
-      throw new Error(`GitHub error ${res.status}.`);
-    }
-    return res.json();
-  }
-
-  async function publishPreview() {
-    const cfg = ghConfig();
-    if (!cfg || !state.previewText) return;
-    const label = els.range.textContent || 'new week';
-    els.bannerPublish.disabled = true;
-    els.bannerPublish.textContent = 'Publishing…';
-    try {
-      for (let attempt = 0; ; attempt++) {
-        const current = await ghRequest(cfg, 'GET');
-        try {
-          await ghRequest(cfg, 'PUT', {
-            message: `Update schedule (${label})`,
-            content: toBase64(state.previewText),
-            branch: GH_BRANCH,
-            ...(current && current.sha ? { sha: current.sha } : {}),
-          });
-          break;
-        } catch (err) {
-          if (!err.conflict || attempt >= 1) throw err; // someone changed it meanwhile: retry once with the new version
-        }
-      }
-      state.preview = null;
-      state.previewText = null;
-      state.notice = 'Published! Everyone will see the new schedule in about a minute.';
-      state.noticeIsError = false;
-    } catch (err) {
-      state.notice = `Not published. ${err.message}`;
-      state.noticeIsError = true;
-    } finally {
-      els.bannerPublish.disabled = false;
-      els.bannerPublish.textContent = 'Publish for everyone';
-      renderBanner();
-    }
-  }
-
-  function setAdminStatus(text, ok) {
-    els.adminStatus.textContent = text;
-    els.adminStatus.classList.toggle('ok', !!ok);
-  }
-
-  function showAdmin() {
-    const on = location.hash === '#admin';
-    els.admin.hidden = !on;
-    if (!on) return;
-    const cfg = ghConfig();
-    els.adminRepo.value = safeGet(GH_REPO_KEY) || guessRepo();
-    els.adminToken.value = '';
-    els.adminToken.placeholder = cfg ? 'Saved (paste a new one to replace it)' : 'github_pat_…';
-    setAdminStatus(cfg ? `Connected to ${cfg.repo}.` : 'Not connected yet.', !!cfg);
-    els.admin.scrollIntoView({ block: 'start' });
-  }
-
-  els.adminSave.addEventListener('click', async () => {
-    const repo = els.adminRepo.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/$/g, '');
-    const token = els.adminToken.value.trim() || safeGet(GH_TOKEN_KEY) || '';
-    if (!REPO_RE.test(repo)) { setAdminStatus('Repository should look like username/schedule.'); return; }
-    if (!token) { setAdminStatus('Paste your GitHub token first.'); return; }
-    setAdminStatus('Testing…');
-    els.adminSave.disabled = true;
-    try {
-      await ghRequest({ token, repo }, 'GET');
-      safeSet(GH_REPO_KEY, repo);
-      safeSet(GH_TOKEN_KEY, token);
-      els.adminToken.value = '';
-      els.adminToken.placeholder = 'Saved (paste a new one to replace it)';
-      setAdminStatus(`Connected to ${repo}. You can publish from this device now.`, true);
-      renderBanner();
-    } catch (err) {
-      setAdminStatus(err.message);
-    } finally {
-      els.adminSave.disabled = false;
-    }
-  });
-
-  els.adminForget.addEventListener('click', () => {
-    safeSet(GH_TOKEN_KEY, '');
-    els.adminToken.value = '';
-    els.adminToken.placeholder = 'github_pat_…';
-    setAdminStatus('Token removed from this device.');
-    renderBanner();
-  });
-
-  els.adminExit.addEventListener('click', (e) => {
-    e.preventDefault();
-    history.replaceState(null, '', location.pathname + location.search);
-    showAdmin();
-  });
-
-  els.bannerPublish.addEventListener('click', publishPreview);
-  window.addEventListener('hashchange', showAdmin);
-  showAdmin();
 
   // Refresh "On now" and the today marker when the user comes back to the tab.
   document.addEventListener('visibilitychange', () => {
