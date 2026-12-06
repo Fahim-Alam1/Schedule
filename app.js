@@ -19,12 +19,12 @@
     morning: { label: 'Morning', hint: 'starts before 12 PM' },
     day: { label: 'Day', hint: '12–4 PM start' },
     evening: { label: 'Evening', hint: '5 PM+ start' },
-    overnight: { label: 'Overnight', hint: 'ends after midnight' },
+    overnight: { label: 'Overnight', hint: 'ends after 3 AM' },
   };
 
-  // A shift that runs past midnight (or starts at midnight) is overnight; otherwise go by start time.
+  // A shift that runs past 3 AM (or starts at midnight) is overnight; otherwise go by start time.
   function shiftKind(s) {
-    if ((s.end < s.start && s.end > 0) || s.start === 0) return 'overnight';
+    if ((s.end < s.start && s.end > 3 * 60) || s.start === 0) return 'overnight';
     if (s.start < 12 * 60) return 'morning';
     if (s.start < 17 * 60) return 'day';
     return 'evening';
