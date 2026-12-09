@@ -10,6 +10,10 @@
   // Matches the paper schedule: shifts of 5 hours or more include an unpaid 30-minute break.
   const BREAK_AFTER_MIN = 5 * 60;
   const BREAK_MIN = 30;
+  // The store's day runs 4 AM to 4 AM, like the paper schedule: a shift that starts before 4 AM
+  // (e.g. 12:00 AM – 4:00 AM in Thursday's column) is the end of that day, so it happens early
+  // the next calendar morning. Dates in the CSV are store days, exactly as printed.
+  const DAY_START = 4 * 60;
 
   const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -22,9 +26,9 @@
     overnight: { label: 'Overnight', hint: 'ends after 3 AM' },
   };
 
-  // A shift that runs past 3 AM (or starts at midnight) is overnight; otherwise go by start time.
+  // A shift that runs past 3 AM (or starts after midnight) is overnight; otherwise go by start time.
   function shiftKind(s) {
-    if ((s.end < s.start && s.end > 3 * 60) || s.start === 0) return 'overnight';
+    if ((s.end < s.start && s.end > 3 * 60) || s.start < DAY_START) return 'overnight';
     if (s.start < 12 * 60) return 'morning';
     if (s.start < 17 * 60) return 'day';
     return 'evening';
@@ -120,6 +124,15 @@
     return Math.floor(days / 7);
   }
   const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  // Minutes since the store day began (4 AM = 0, 3:59 AM = 1439).
+  const sinceDayStart = (min) => (min - DAY_START + 1440) % 1440;
+  // Today's store day and the time in it: at 2 AM on Friday it's still Thursday.
+  function storeNow() {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - DAY_START / 60, now.getMinutes());
+    return { key: dateKey(d), min: sinceDayStart(now.getHours() * 60 + now.getMinutes()), date: d };
+  }
+  const storeToday = () => storeNow().key;
   // Build dates from parts so they stay in local time (new Date('2026-11-25') would be UTC).
   function keyToDate(key) {
     const [y, m, d] = key.split('-').map(Number);
@@ -234,7 +247,8 @@
       const end = parseTime(r[map.end] || '');
       if (!name || !date || start == null || end == null || start === end) { skipped++; continue; }
       const dur = end > start ? end - start : end + 1440 - start; // overnight shifts belong to their start date
-      shifts.push({ name, id, date, start, end, dur, overnight: end <= start });
+      // off: when the shift starts within its store day; it runs past the next 4 AM if off + dur > 1440.
+      shifts.push({ name, id, date, start, end, dur, off: sinceDayStart(start) });
     }
     if (!shifts.length) throw new Error('No valid shifts were found in the file.');
 
@@ -276,7 +290,7 @@
       p.paid += paidMinutes(sh.dur);
     }
     const people = [...byKey.values()];
-    for (const p of people) p.shifts.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    for (const p of people) p.shifts.sort((a, b) => a.date.localeCompare(b.date) || a.off - b.off);
     return people;
   }
 
@@ -298,7 +312,7 @@
     els.range.textContent = `${left} – ${right}`;
 
     // "This week", "Next week" or "Last week", counted from today.
-    const diff = state.weeks[state.weekPos].n - weekNumber(dateKey(new Date()));
+    const diff = state.weeks[state.weekPos].n - weekNumber(storeToday());
     els.weekName.textContent = diff === 0 ? 'This week' : diff === 1 ? 'Next week' : diff === -1 ? 'Last week' : `Week of ${left}`;
     els.weekName.classList.toggle('current', diff === 0);
 
@@ -311,7 +325,7 @@
   }
 
   function renderDays() {
-    const today = dateKey(new Date());
+    const today = storeToday();
     els.days.replaceChildren();
     const mk = (key, top, bottom, extra) => {
       const b = el('button', `day-btn ${extra || ''}`);
@@ -378,7 +392,7 @@
   }
 
   function renderWeek() {
-    const today = dateKey(new Date());
+    const today = storeToday();
     const total = state.people.length;
     const people = state.people
       .filter(matchesQuery)
@@ -434,16 +448,16 @@
 
   function renderDay(key) {
     const d = keyToDate(key);
-    const now = new Date();
-    const isToday = key === dateKey(now);
-    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const now = storeNow();
+    const isToday = key === now.key;
+    const nowMin = now.min; // minutes since 4 AM
 
     const list = [];
     for (const p of state.people) {
       if (!matchesQuery(p)) continue;
       for (const s of p.shifts) if (s.date === key) list.push({ p, s });
     }
-    list.sort((a, b) => a.s.start - b.s.start || a.s.end - b.s.end || a.p.name.localeCompare(b.p.name));
+    list.sort((a, b) => a.s.off - b.s.off || a.s.dur - b.s.dur || a.p.name.localeCompare(b.p.name));
     const peopleCount = new Set(list.map((x) => x.p.key)).size;
 
     const frag = document.createDocumentFragment();
@@ -453,17 +467,17 @@
     ));
     if (list.length) frag.append(legend('').querySelector('.legend'));
 
-    // On today's view, also show overnight shifts from yesterday that are still going on.
+    // On today's view, also show shifts from yesterday that run past 4 AM and are still going on.
     const carry = [];
     if (isToday) {
       const prevKey = dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
       // Look in every shift, not just this week's: yesterday may be the last day of the week before.
       for (const s of state.shifts) {
-        if (s.date !== prevKey || !s.overnight || nowMin >= s.end) continue;
+        if (s.date !== prevKey || nowMin >= s.off + s.dur - 1440) continue;
         const p = { key: s.name.toLowerCase(), name: s.name };
         if (matchesQuery(p)) carry.push({ p, s });
       }
-      carry.sort((a, b) => a.s.end - b.s.end);
+      carry.sort((a, b) => a.s.off + a.s.dur - (b.s.off + b.s.dur));
     }
 
     if (!list.length && !carry.length) {
@@ -494,7 +508,7 @@
         nameLine.append(el('span', 'name', p.name));
         if (isMe) nameLine.append(el('span', 'tag outline', 'You'));
         who.append(el('div', 'avatar small', initials(p.name)), nameLine);
-        const onNow = fromYesterday || (isToday && nowMin >= s.start && nowMin < s.start + s.dur);
+        const onNow = fromYesterday || (isToday && nowMin >= s.off && nowMin < s.off + s.dur);
         row.append(who, shiftBlock(s, onNow ? el('span', 'tag', 'On now') : null, true));
         rows.append(row);
       }
@@ -567,8 +581,8 @@
 
   function apply(text) {
     const data = buildSchedule(text); // throws on bad files
-    const today = dateKey(new Date());
-    const cutoff = dateKey(addDays(new Date(), -KEEP_PAST_DAYS));
+    const today = storeToday();
+    const cutoff = dateKey(addDays(storeNow().date, -KEEP_PAST_DAYS));
     // Hide weeks that ended a while ago (keep the latest one if that's all there is).
     let weeks = data.weeks.filter((w) => w.dates[6] >= cutoff);
     if (!weeks.length) weeks = [data.weeks[data.weeks.length - 1]];
@@ -595,7 +609,7 @@
       state.focus = '';
       els.search.value = state.query;
     }
-    const today = dateKey(new Date());
+    const today = storeToday();
     state.selected = state.dates.includes(today) ? today : 'week';
   }
 

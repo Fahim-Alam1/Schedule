@@ -11,6 +11,7 @@ Output rules:
 3. Date format: YYYY-MM-DD (for example 2026-11-25). Use the date printed at the top of that day's column.
 4. Time format: h:mm AM/PM (for example 6:00 AM, 10:15 PM, 12:00 AM).
 5. Overnight shifts (for example 10:00 PM to 4:00 AM) go on the day the shift STARTS. Do not split them.
+   The store's day runs 4 AM to 4 AM, so a shift printed as 12:00 AM to 4:00 AM stays on the date of the column it is printed in.
 6. Leave out days where a person has no shift. Do not include the "Week Total Hrs" column.
 7. Keep names exactly as printed (for example "Employee A").
 8. Combine all pages into one CSV. If the same person appears on two pages, keep all their shifts.
