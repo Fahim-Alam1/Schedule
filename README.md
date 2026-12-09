@@ -31,3 +31,5 @@ One row per shift:
 Name,Date,Start,End
 Employee A,2026-11-25,6:00 AM,2:00 PM
 ```
+
+The store's day runs from 4 AM to 4 AM, the same as the paper schedule. A shift that starts after midnight, such as 12:00 AM – 4:00 AM, keeps the date of the column it's printed in, and the site treats it as that night. Between midnight and 4 AM the site still shows the previous day as today.
