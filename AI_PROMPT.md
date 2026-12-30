@@ -16,7 +16,7 @@ Output rules:
 7. Keep names exactly as printed (for example "Employee A").
 8. Combine all pages into one CSV. If the same person appears on two pages, keep all their shifts.
 
-Before you answer, check your work using the "Week Total Hrs" column: for each person, add up the length of their shifts, and subtract 30 minutes for every shift that is 5 hours or longer. The result should equal that person's Week Total. If it doesn't, look at the photo again for that person (rows can look shifted where the paper is folded or tilted) and fix it. Tell me about any person whose total still doesn't match.
+Before you answer, check your work using the "Week Total Hrs" column: for each person, add up the length of their shifts, and subtract 30 minutes for every shift that is 5 hours or longer, and another 30 minutes for every shift longer than 10 hours. The result should equal that person's Week Total. If it doesn't, look at the photo again for that person (rows can look shifted where the paper is folded or tilted) and fix it. Tell me about any person whose total still doesn't match.
 
 Reply with only the CSV inside one code block, then the list of any mismatches.
 ```
