@@ -128,11 +128,28 @@
   const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   // Minutes since the store day began (4 AM = 0, 3:59 AM = 1439).
   const sinceDayStart = (min) => (min - DAY_START + 1440) % 1440;
+  // The store's clock: "today" and "On now" follow Sacramento time whatever the phone's time zone is.
+  const STORE_TZ = 'America/Los_Angeles';
+  let storeClock = null;
+  try {
+    storeClock = new Intl.DateTimeFormat('en-US', {
+      timeZone: STORE_TZ, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+    });
+  } catch { /* very old browser: fall back to the phone's own clock */ }
+  // The current date and time in Sacramento, as plain numbers.
+  function storeWallClock() {
+    const now = new Date();
+    if (!storeClock) return { y: now.getFullYear(), mo: now.getMonth() + 1, d: now.getDate(), h: now.getHours(), mi: now.getMinutes() };
+    const p = {};
+    for (const { type, value } of storeClock.formatToParts(now)) p[type] = Number(value);
+    return { y: p.year, mo: p.month, d: p.day, h: p.hour % 24, mi: p.minute };
+  }
   // Today's store day and the time in it: at 2 AM on Friday it's still Thursday.
   function storeNow() {
-    const now = new Date();
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - DAY_START / 60, now.getMinutes());
-    return { key: dateKey(d), min: sinceDayStart(now.getHours() * 60 + now.getMinutes()), date: d };
+    const { y, mo, d: day, h, mi } = storeWallClock();
+    const d = new Date(y, mo - 1, day, h - DAY_START / 60, mi);
+    return { key: dateKey(d), min: sinceDayStart(h * 60 + mi), date: d };
   }
   const storeToday = () => storeNow().key;
   // Build dates from parts so they stay in local time (new Date('2026-11-25') would be UTC).
