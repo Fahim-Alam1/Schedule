@@ -7,8 +7,10 @@
   // Weeks that ended more than this many days ago are hidden.
   const KEEP_PAST_DAYS = 7;
   const ME_KEY = 'schedule.me';
-  // Matches the paper schedule: shifts of 5 hours or more include an unpaid 30-minute break.
+  // Matches the paper schedule: shifts of 5 hours or more include an unpaid 30-minute break,
+  // and shifts over 10 hours include a second one.
   const BREAK_AFTER_MIN = 5 * 60;
+  const SECOND_BREAK_AFTER_MIN = 10 * 60;
   const BREAK_MIN = 30;
   // The store's day runs 4 AM to 4 AM, like the paper schedule: a shift that starts before 4 AM
   // (e.g. 12:00 AM – 4:00 AM in Thursday's column) is the end of that day, so it happens early
@@ -152,7 +154,7 @@
   function fmtTotal(min) {
     return `${Math.floor(min / 60)}:${pad(min % 60)}`;
   }
-  const paidMinutes = (dur) => (dur >= BREAK_AFTER_MIN ? dur - BREAK_MIN : dur);
+  const paidMinutes = (dur) => dur - (dur >= BREAK_AFTER_MIN ? BREAK_MIN : 0) - (dur > SECOND_BREAK_AFTER_MIN ? BREAK_MIN : 0);
 
   /* ---------------- CSV parsing ---------------- */
 
